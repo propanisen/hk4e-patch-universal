@@ -131,6 +131,11 @@ pub fn block_official_dispatch() -> bool {
 // the log file path.
 // ---------------------------------------------------------------------------
 
+/// True when HK4E_PATCH_LOG requests a log file (value other than unset/empty/0).
+pub fn log_to_file_enabled() -> bool {
+    matches!(std::env::var("HK4E_PATCH_LOG"), Ok(v) if !matches!(v.trim(), "" | "0"))
+}
+
 pub fn redirect_log_to_file() {
     use std::os::windows::io::IntoRawHandle;
     use windows::Win32::{Foundation::HANDLE, System::Console};

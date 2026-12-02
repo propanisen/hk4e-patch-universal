@@ -38,9 +38,14 @@ unsafe fn thread_func() {
     } else {
         config::mark("disable_memprotect_guard: skipped (wine)");
     }
-    // A console window may not be available (e.g. under Proton); never abort here.
-    let _ = Console::AllocConsole();
-    config::redirect_log_to_file();
+    // With file logging, skip the console window entirely (it would stay empty).
+    // Otherwise open one for the debug output; it may be unavailable under Proton,
+    // so never abort here.
+    if config::log_to_file_enabled() {
+        config::redirect_log_to_file();
+    } else {
+        let _ = Console::AllocConsole();
+    }
     config::mark("console/log ready");
 
     println!("Genshin Impact encryption patch\nMade by xeondev, modified by Kitsxki_\n(Modded for all version >= 6.5)");
