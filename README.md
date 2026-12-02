@@ -44,7 +44,7 @@ Before any module runs, the patch restores the original `NtProtectVirtualMemory`
 
 The redirect target (`127.0.0.1:8088`) and the redirected domains are hard-coded constants in `src/modules/http.rs` and `src/modules/winhttp.rs`. The replacement RSA public keys live in `sdk_public_key.xml` and `server_public_key.bin` and must match the keys your server actually uses.
 
-## Fork changes (propani/hk4e-patch-universal)
+## Fork changes (propanisen/hk4e-patch-universal)
 
 This fork makes the patch usable as a prebuilt binary, so nobody has to rebuild it
 just to point it at a different server.
@@ -80,7 +80,7 @@ Release binaries are built only by GitHub Actions from the tagged source
 - Every build has a signed build provenance attestation. Verify a downloaded DLL with:
 
   ```sh
-  gh attestation verify ext.dll -R propani/hk4e-patch-universal
+  gh attestation verify ext.dll -R propanisen/hk4e-patch-universal
   ```
 
 - The build is reproducible. With the pinned toolchain (`rust-toolchain.toml`), the committed
