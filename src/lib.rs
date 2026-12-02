@@ -7,6 +7,7 @@ use windows::Win32::{Foundation::HINSTANCE, System::LibraryLoader::GetModuleFile
 use std::ffi::CStr;
 use std::path::Path;
 
+mod config;
 mod interceptor;
 mod marshal;
 mod modules;
@@ -37,6 +38,8 @@ unsafe fn thread_func() {
         return;
     }
 
+    println!("Server: {} (source: {})", config::base_url(), config::TARGET.source);
+    println!("Keys: server={} sdk={}", config::SERVER_KEY.1, config::SDK_KEY.1);
     println!("Initializing modules...");
 
     module_manager.enable(MhyContext::<Security>::new(&exe_name));

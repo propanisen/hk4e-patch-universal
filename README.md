@@ -44,13 +44,63 @@ Before any module runs, the patch restores the original `NtProtectVirtualMemory`
 
 The redirect target (`127.0.0.1:8088`) and the redirected domains are hard-coded constants in `src/modules/http.rs` and `src/modules/winhttp.rs`. The replacement RSA public keys live in `sdk_public_key.xml` and `server_public_key.bin` and must match the keys your server actually uses.
 
+## Fork changes (propani/hk4e-patch-universal)
+
+This fork makes the patch usable as a prebuilt binary, so nobody has to rebuild it
+just to point it at a different server.
+
+### Server address at runtime
+
+The redirect target is no longer hard-coded. Lookup order (first match wins):
+
+1. environment variable `HK4E_PATCH_SERVER`
+2. file `hk4e-patch-server.txt` next to `GenshinImpact.exe` (first non-empty line not starting with `#`)
+3. default `127.0.0.1:8088`
+
+Accepted formats: `host`, `host:port`, `http://host:port`.
+
+### Optional key override
+
+If these files exist next to the game executable, they replace the embedded keys:
+
+| File | Content |
+| --- | --- |
+| `hk4e-patch-server_public_key.bin` | raw 268-byte RSA key blob |
+| `hk4e-patch-sdk_public_key.xml` | SDK RSA public key (`<RSAKeyValue>` XML) |
+
+Invalid files are ignored and the embedded keys are used. The debug console prints which
+server and which keys are active.
+
+### Verifiable, reproducible builds
+
+Release binaries are built only by GitHub Actions from the tagged source
+(`.github/workflows/build.yml`), never on a personal machine.
+
+- Every release ships `SHA256SUMS`.
+- Every build has a signed build provenance attestation. Verify a downloaded DLL with:
+
+  ```sh
+  gh attestation verify ext.dll -R propani/hk4e-patch-universal
+  ```
+
+- The build is reproducible. With the pinned toolchain (`rust-toolchain.toml`), the committed
+  `Cargo.lock` and Debian 13 `mingw-w64`, `./build.sh` produces a byte-identical `ext.dll`.
+  Compare your `dist/SHA256SUMS` with the release:
+
+  ```sh
+  podman run --rm -v "$PWD:/src" -w /src debian:13 bash -c \
+    'apt-get update -qq && apt-get install -y -qq mingw-w64 curl git >/dev/null &&
+     curl -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain none &&
+     git config --global --add safe.directory /src && PATH=$HOME/.cargo/bin:$PATH ./build.sh'
+  ```
+
 ## Build
 
 ```
-cargo build --release
+./build.sh
 ```
 
-produces `target/release/ext.dll`. To deploy it, copy the file next to `GenshinImpact.exe` and rename it to `Astrolabe.dll`, replacing the original (keep a backup) — the game then loads the patch at startup.
+produces `dist/ext.dll` and `dist/SHA256SUMS` (Windows target `x86_64-pc-windows-gnu`, cross-compiled with mingw-w64). To deploy it, copy the file next to `GenshinImpact.exe` and rename it to `Astrolabe.dll`, replacing the original (keep a backup) — the game then loads the patch at startup.
 
 ## Credits
 

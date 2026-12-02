@@ -9,14 +9,12 @@ use ilhook::x64::Registers;
 use lazy_static::lazy_static;
 use super::{MhyModule, MhyContext, ModuleType};
 
-const TARGET_HOST: &str = "127.0.0.1";
-const TARGET_PORT: u16 = 8088;
 const REDIRECTED_DOMAINS: [&str; 4] = ["hoyoverse.com", "mihoyo.com", "yuanshen.com", "hoyolab.com"];
 
 const WINHTTP_FLAG_SECURE: u32 = 0x0080_0000;
 
 lazy_static! {
-    static ref TARGET_HOST_WIDE: Vec<u16> = crate::util::wide_str(TARGET_HOST);
+    static ref TARGET_HOST_WIDE: Vec<u16> = crate::util::wide_str(&crate::config::TARGET.host);
     static ref REDIRECTED_CONNECTIONS: Mutex<HashSet<usize>> = Mutex::new(HashSet::new());
 }
 
@@ -79,8 +77,8 @@ unsafe extern "win64" fn on_connect(reg: *mut Registers, original: usize, _: usi
         return original(session, server_name, port, reserved);
     }
 
-    let connection = original(session, TARGET_HOST_WIDE.as_ptr(), TARGET_PORT, reserved);
-    println!("WinHttpConnect: {host}:{port} -> {TARGET_HOST}:{TARGET_PORT}");
+    let connection = original(session, TARGET_HOST_WIDE.as_ptr(), crate::config::TARGET.port, reserved);
+    println!("WinHttpConnect: {host}:{port} -> {}:{}", crate::config::TARGET.host, crate::config::TARGET.port);
 
     if connection != 0 {
         REDIRECTED_CONNECTIONS.lock().unwrap().insert(connection);

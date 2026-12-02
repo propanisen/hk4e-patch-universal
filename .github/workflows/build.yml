@@ -1,0 +1,53 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write       # create releases on tags
+  id-token: write       # sign build provenance
+  attestations: write   # store build provenance
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Same base image as the documented local build => byte-identical ext.dll
+    container: debian:13
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mingw-w64 curl git build-essential ca-certificates
+          curl -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ./build.sh
+
+      - name: Attest build provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/ext.dll
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ext.dll
+          path: dist/
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/ext.dll
+            dist/SHA256SUMS
+          generate_release_notes: true

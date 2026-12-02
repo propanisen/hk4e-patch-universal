@@ -13,8 +13,6 @@ const KEY_SIGN_CHECK_OFFSET: usize = 0x5;
 const SDK_UTIL_RSA_ENCRYPT: &str = "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC ?? 49 89 D6 48 89 CE 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 49 89 C5";
 
 const KEY_SIZE: usize = 268;
-static SERVER_PUBLIC_KEY: &[u8] = include_bytes!("../../server_public_key.bin");
-static SDK_PUBLIC_KEY: &str = include_str!("../../sdk_public_key.xml");
 
 pub struct Security;
 
@@ -87,9 +85,9 @@ unsafe extern "win64" fn on_mhy_rsa(reg: *mut Registers, _: usize) {
         println!("[*] key replaced");
 
         std::ptr::copy_nonoverlapping(
-            SERVER_PUBLIC_KEY.as_ptr(),
+            crate::config::SERVER_KEY.0.as_ptr(),
             (*reg).r13 as *mut u8,
-            SERVER_PUBLIC_KEY.len(),
+            crate::config::SERVER_KEY.0.len(),
         );
     }
 }
@@ -97,5 +95,5 @@ unsafe extern "win64" fn on_mhy_rsa(reg: *mut Registers, _: usize) {
 unsafe extern "win64" fn on_sdk_util_rsa_encrypt(reg: *mut Registers, _: usize) {
     println!("[*] SDK RSA: key replaced");
     (*reg).rcx =
-        marshal::ptr_to_string_ansi(CString::new(SDK_PUBLIC_KEY).unwrap().as_c_str()) as u64;
+        marshal::ptr_to_string_ansi(CString::new(crate::config::SDK_KEY.0.as_str()).unwrap().as_c_str()) as u64;
 }
