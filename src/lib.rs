@@ -17,13 +17,31 @@ use crate::modules::{MhyContext, ModuleManager,
                      CcpBlocker, Http, Misc, Security, WinHttp};
 
 unsafe fn thread_func() {
+    config::mark("thread_func: start");
     let mut module_manager = MODULE_MANAGER.write().unwrap();
 
-    // Block query_security_file ASAP
-    module_manager.enable(MhyContext::<CcpBlocker>::new(""));
+    // Block query_security_file ASAP (can be disabled for Wine/Proton, see config.rs)
+    if config::block_official_dispatch() {
+        config::mark("CcpBlocker: enabling");
+        module_manager.enable(MhyContext::<CcpBlocker>::new(""));
+    }
 
-    util::disable_memprotect_guard();
-    Console::AllocConsole().unwrap();
+    // VMProtect hooks NtProtectVirtualMemory to block protection changes; this undoes it.
+    // Under Wine the address-recovery trick depends on the exact ntdll layout and crashes,
+    // and VMProtect's guard is typically absent there anyway. Skip it on Wine unless forced
+    // with HK4E_PATCH_MEMPROTECT=1.
+    let force = matches!(std::env::var("HK4E_PATCH_MEMPROTECT").as_deref().map(str::trim), Ok("1"));
+    if force || !util::is_wine() {
+        config::mark("disable_memprotect_guard: start");
+        util::disable_memprotect_guard();
+        config::mark("disable_memprotect_guard: done");
+    } else {
+        config::mark("disable_memprotect_guard: skipped (wine)");
+    }
+    // A console window may not be available (e.g. under Proton); never abort here.
+    let _ = Console::AllocConsole();
+    config::redirect_log_to_file();
+    config::mark("console/log ready");
 
     println!("Genshin Impact encryption patch\nMade by xeondev, modified by Kitsxki_\n(Modded for all version >= 6.5)");
 
@@ -40,6 +58,7 @@ unsafe fn thread_func() {
 
     println!("Server: {} (source: {})", config::base_url(), config::TARGET.source);
     println!("Keys: server={} sdk={}", config::SERVER_KEY.1, config::SDK_KEY.1);
+    println!("Official dispatch blocked: {}", config::block_official_dispatch());
     println!("Initializing modules...");
 
     module_manager.enable(MhyContext::<Security>::new(&exe_name));

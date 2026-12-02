@@ -103,3 +103,78 @@ lazy_static! {
         }
     };
 }
+
+// ---------------------------------------------------------------------------
+// Official dispatch blocking
+//
+// By default the CcpBlocker module resolves the official global dispatch hosts
+// to 0.0.0.0 so the client cannot fall back to them. Under Wine/Proton this
+// breaks startup: without the security config from the official dispatch, the
+// client tries to load its kernel anti-cheat driver, which cannot load under
+// Wine, and exits. Set HK4E_PATCH_BLOCK_DISPATCH=0 to let only that request
+// through; login and game traffic are still redirected to the private server.
+// ---------------------------------------------------------------------------
+
+pub fn block_official_dispatch() -> bool {
+    !matches!(
+        std::env::var("HK4E_PATCH_BLOCK_DISPATCH").as_deref().map(str::trim),
+        Ok("0") | Ok("false") | Ok("no") | Ok("off")
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Optional log file
+//
+// With HK4E_PATCH_LOG=1 all console output is written to hk4e-patch.log next to
+// the game executable instead (useful under Wine/Proton, where the debug
+// console window is often not shown). Any other non-empty value is used as
+// the log file path.
+// ---------------------------------------------------------------------------
+
+pub fn redirect_log_to_file() {
+    use std::os::windows::io::IntoRawHandle;
+    use windows::Win32::{Foundation::HANDLE, System::Console};
+
+    let Ok(v) = std::env::var("HK4E_PATCH_LOG") else { return };
+    let v = v.trim();
+    if v.is_empty() || v == "0" {
+        return;
+    }
+    let path = if v == "1" {
+        match std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("hk4e-patch.log"))) {
+            Some(p) => p,
+            None => return,
+        }
+    } else {
+        std::path::PathBuf::from(v)
+    };
+    if let Ok(f) = std::fs::File::create(&path) {
+        let h = HANDLE(f.into_raw_handle() as isize);
+        unsafe {
+            let _ = Console::SetStdHandle(Console::STD_OUTPUT_HANDLE, h);
+            let _ = Console::SetStdHandle(Console::STD_ERROR_HANDLE, h);
+        }
+    }
+}
+
+/// Append one line to the log file immediately (works before stdout is redirected
+/// and survives a hang or crash right after the call). No-op without HK4E_PATCH_LOG.
+pub fn mark(msg: &str) {
+    use std::io::Write;
+    let Ok(v) = std::env::var("HK4E_PATCH_LOG") else { return };
+    let v = v.trim();
+    if v.is_empty() || v == "0" {
+        return;
+    }
+    let path = if v == "1" {
+        match std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("hk4e-patch.trace"))) {
+            Some(p) => p,
+            None => return,
+        }
+    } else {
+        std::path::PathBuf::from(format!("{v}.trace"))
+    };
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "{msg}");
+    }
+}

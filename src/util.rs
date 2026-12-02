@@ -61,7 +61,7 @@ pub unsafe fn disable_memprotect_guard() {
     .unwrap();
 }
 
-unsafe fn is_wine() -> bool {
+pub unsafe fn is_wine() -> bool {
     let module = GetModuleHandleA(s!("ntdll.dll")).unwrap();
     GetProcAddress(module, s!("wine_get_version")).is_some()
 }
