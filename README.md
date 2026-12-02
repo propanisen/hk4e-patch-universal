@@ -84,14 +84,17 @@ Release binaries are built only by GitHub Actions from the tagged source
   ```
 
 - The build is reproducible. With the pinned toolchain (`rust-toolchain.toml`), the committed
-  `Cargo.lock` and Debian 13 `mingw-w64`, `./build.sh` produces a byte-identical `ext.dll`.
+  `Cargo.lock`, Debian 13 `mingw-w64` and the toolchain installed under `/opt/rust`
+  (GNU ld orders the import table by input file path), `./build.sh` produces a
+  byte-identical `ext.dll`.
   Compare your `dist/SHA256SUMS` with the release:
 
   ```sh
-  podman run --rm -v "$PWD:/src" -w /src debian:13 bash -c \
+  podman run --rm -v "$PWD:/src:Z" -w /src \
+    -e RUSTUP_HOME=/opt/rust/rustup -e CARGO_HOME=/opt/rust/cargo debian:13 bash -c \
     'apt-get update -qq && apt-get install -y -qq mingw-w64 curl git >/dev/null &&
      curl -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain none &&
-     git config --global --add safe.directory /src && PATH=$HOME/.cargo/bin:$PATH ./build.sh'
+     git config --global --add safe.directory /src && PATH=/opt/rust/cargo/bin:$PATH ./build.sh'
   ```
 
 ## Build

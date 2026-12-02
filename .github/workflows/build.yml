@@ -17,13 +17,18 @@ jobs:
     runs-on: ubuntu-latest
     # Same base image as the documented local build => byte-identical ext.dll
     container: debian:13
+    env:
+      # Fixed toolchain paths: GNU ld orders import tables by input file path,
+      # so the paths must match the local reproducible build.
+      RUSTUP_HOME: /opt/rust/rustup
+      CARGO_HOME: /opt/rust/cargo
     steps:
       - name: Install build tools
         run: |
           apt-get update -qq
           DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mingw-w64 curl git build-essential ca-certificates
           curl -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain none
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          echo "/opt/rust/cargo/bin" >> "$GITHUB_PATH"
 
       - uses: actions/checkout@v4
 
