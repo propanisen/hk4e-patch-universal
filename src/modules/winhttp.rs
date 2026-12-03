@@ -128,7 +128,7 @@ unsafe fn read_wide(ptr: *const u16) -> String {
     String::from_utf16_lossy(slice)
 }
 
-fn should_redirect(host: &str) -> bool {
+pub(crate) fn should_redirect(host: &str) -> bool {
     let normalized_host = host.to_ascii_lowercase();
     for redirected_domain in REDIRECTED_DOMAINS {
         if normalized_host == redirected_domain

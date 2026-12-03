@@ -61,12 +61,9 @@ unsafe extern "win64" fn on_make_initial_url(reg: *mut Registers, _: usize) {
     let slice = std::slice::from_raw_parts(str_ptr, (str_length * 2) as usize);
     let url = String::from_utf16le(slice).unwrap();
 
-    let mut new_url = crate::config::base_url();
-
-    url.split('/').skip(3).for_each(|s| {
-        new_url.push_str("/");
-        new_url.push_str(s);
-    });
+    let Some(new_url) = redirected_url(&url) else {
+        return;
+    };
 
     if !url.contains("/query_cur_region") {
         println!("Redirect: {url} -> {new_url}");
@@ -82,14 +79,62 @@ unsafe extern "win64" fn on_browser_load_url(reg: *mut Registers, _: usize) {
     let slice = std::slice::from_raw_parts(str_ptr, (str_length * 2) as usize);
     let url = String::from_utf16le(slice).unwrap();
 
-    let mut new_url = crate::config::base_url();
-    url.split('/').skip(3).for_each(|s| {
-        new_url.push_str("/");
-        new_url.push_str(s);
-    });
+    let Some(new_url) = redirected_url(&url) else {
+        println!("Browser::LoadURL: {url} (kept)");
+        return;
+    };
 
     println!("Browser::LoadURL: {url} -> {new_url}");
 
     (*reg).rdx =
         marshal::ptr_to_string_ansi(CString::new(new_url.as_str()).unwrap().as_c_str()) as u64;
+}
+
+/// The URL on the private server for an official one, or None to leave the URL alone.
+///
+/// Only http(s) URLs on the official domains move. Everything else stays: file:// URLs point
+/// at the SDK's local web packages (webres/*/index.bytes), which the in-game web pages such as
+/// the announcements board are built from, and turning them into server URLs breaks those pages.
+fn redirected_url(url: &str) -> Option<String> {
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))?;
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = authority.rsplit('@').next().unwrap_or("").split(':').next().unwrap_or("");
+    if !super::winhttp::should_redirect(host) {
+        return None;
+    }
+
+    let mut new_url = crate::config::base_url();
+    new_url.push_str(&rest[authority.len()..]);
+    Some(new_url)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::redirected_url;
+
+    #[test]
+    fn official_urls_move_to_the_server() {
+        let base = crate::config::base_url();
+        assert_eq!(
+            redirected_url("https://dispatchosglobal.yuanshen.com/query_region_list?x=1"),
+            Some(format!("{base}/query_region_list?x=1"))
+        );
+        assert_eq!(
+            redirected_url("https://webstatic-sea.hoyoverse.com/hk4e/announcement/index.html#/"),
+            Some(format!("{base}/hk4e/announcement/index.html#/"))
+        );
+        assert_eq!(redirected_url("http://hoyoverse.com"), Some(base));
+    }
+
+    #[test]
+    fn local_and_foreign_urls_stay() {
+        assert_eq!(
+            redirected_url("file://C:/users/x/AppData/LocalLow/miHoYo/Genshin Impact/webres/Default/index.bytes"),
+            None
+        );
+        assert_eq!(redirected_url("https://example.org/a"), None);
+        assert_eq!(redirected_url("https://evilhoyoverse.com/a"), None);
+    }
 }
