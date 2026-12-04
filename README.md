@@ -105,6 +105,8 @@ Release binaries are built only by GitHub Actions from the tagged source
 
 produces `dist/ext.dll` and `dist/SHA256SUMS` (Windows target `x86_64-pc-windows-gnu`, cross-compiled with mingw-w64). To deploy it, copy the file next to `GenshinImpact.exe` and rename it to `Astrolabe.dll`, replacing the original (keep a backup) — the game then loads the patch at startup.
 
+The patch forwards every function of the original `Astrolabe.dll` (47 `Astrolabe_*` exports) to the original file, so the game's telemetry calls keep working. Keep the original next to the patch under one of these names: `Astrolabe.dll.gclauncher-original` (what GCLauncher does), `Astrolabe_original.dll` or `Astrolabe.dll.bak`; or point `HK4E_PATCH_ASTROLABE_ORIGINAL` at it. Without it those calls return 0.
+
 ## Credits
 
 This project is a continuation of several generations of the same patch:

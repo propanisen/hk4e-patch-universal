@@ -7,6 +7,7 @@ use windows::Win32::{Foundation::HINSTANCE, System::LibraryLoader::GetModuleFile
 use std::ffi::CStr;
 use std::path::Path;
 
+mod astrolabe_proxy;
 mod config;
 mod interceptor;
 mod marshal;
