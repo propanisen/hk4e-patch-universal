@@ -6,18 +6,22 @@
 //!    (first line that is not empty and does not start with `#`)
 //! 3. default `127.0.0.1:8088`
 //!
-//! Accepted formats: `host`, `host:port`, `http://host:port` (trailing path is ignored).
+//! Accepted formats: `host`, `host:port`, `http://host:port`, `https://host[:port]`
+//! (trailing path is ignored). Without a port, http uses 8088 and https 443.
 
 use lazy_static::lazy_static;
 
 const DEFAULT_HOST: &str = "127.0.0.1";
 const DEFAULT_PORT: u16 = 8088;
+const DEFAULT_HTTPS_PORT: u16 = 443;
 const ENV_VAR: &str = "HK4E_PATCH_SERVER";
 const FILE_NAME: &str = "hk4e-patch-server.txt";
 
 pub struct Target {
     pub host: String,
     pub port: u16,
+    /// The server speaks HTTPS (address given as `https://...`).
+    pub secure: bool,
     pub source: &'static str,
 }
 
@@ -25,21 +29,25 @@ lazy_static! {
     pub static ref TARGET: Target = load();
 }
 
-fn parse(raw: &str) -> Option<(String, u16)> {
+fn parse(raw: &str) -> Option<(String, u16, bool)> {
     let s = raw.trim();
-    let s = s.strip_prefix("http://").unwrap_or(s);
+    let (s, secure) = match s.strip_prefix("https://") {
+        Some(rest) => (rest, true),
+        None => (s.strip_prefix("http://").unwrap_or(s), false),
+    };
     let s = s.split('/').next()?.trim();
     if s.is_empty() {
         return None;
     }
+    let default_port = if secure { DEFAULT_HTTPS_PORT } else { DEFAULT_PORT };
     match s.rsplit_once(':') {
-        Some((h, p)) if !h.is_empty() => Some((h.to_string(), p.parse().ok()?)),
+        Some((h, p)) if !h.is_empty() => Some((h.to_string(), p.parse().ok()?, secure)),
         Some(_) => None,
-        None => Some((s.to_string(), DEFAULT_PORT)),
+        None => Some((s.to_string(), default_port, secure)),
     }
 }
 
-fn from_file() -> Option<(String, u16)> {
+fn from_file() -> Option<(String, u16, bool)> {
     let exe = std::env::current_exe().ok()?;
     let text = std::fs::read_to_string(exe.parent()?.join(FILE_NAME)).ok()?;
     text.lines()
@@ -49,18 +57,19 @@ fn from_file() -> Option<(String, u16)> {
 }
 
 fn load() -> Target {
-    if let Some((host, port)) = std::env::var(ENV_VAR).ok().as_deref().and_then(parse) {
-        return Target { host, port, source: "env HK4E_PATCH_SERVER" };
+    if let Some((host, port, secure)) = std::env::var(ENV_VAR).ok().as_deref().and_then(parse) {
+        return Target { host, port, secure, source: "env HK4E_PATCH_SERVER" };
     }
-    if let Some((host, port)) = from_file() {
-        return Target { host, port, source: FILE_NAME };
+    if let Some((host, port, secure)) = from_file() {
+        return Target { host, port, secure, source: FILE_NAME };
     }
-    Target { host: DEFAULT_HOST.to_string(), port: DEFAULT_PORT, source: "default" }
+    Target { host: DEFAULT_HOST.to_string(), port: DEFAULT_PORT, secure: false, source: "default" }
 }
 
-/// `http://host:port` without trailing slash.
+/// `http(s)://host:port` without trailing slash.
 pub fn base_url() -> String {
-    format!("http://{}:{}", TARGET.host, TARGET.port)
+    let scheme = if TARGET.secure { "https" } else { "http" };
+    format!("{scheme}://{}:{}", TARGET.host, TARGET.port)
 }
 
 // ---------------------------------------------------------------------------
@@ -181,5 +190,21 @@ pub fn mark(msg: &str) {
     };
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
         let _ = writeln!(f, "{msg}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse;
+
+    #[test]
+    fn addresses() {
+        assert_eq!(parse("10.0.0.5"), Some(("10.0.0.5".into(), 8088, false)));
+        assert_eq!(parse("10.0.0.5:9000"), Some(("10.0.0.5".into(), 9000, false)));
+        assert_eq!(parse("http://gc.example.org:8088/x"), Some(("gc.example.org".into(), 8088, false)));
+        assert_eq!(parse("https://gc.example.org"), Some(("gc.example.org".into(), 443, true)));
+        assert_eq!(parse("https://gc.example.org:8443/"), Some(("gc.example.org".into(), 8443, true)));
+        assert_eq!(parse("  "), None);
+        assert_eq!(parse(":80"), None);
     }
 }

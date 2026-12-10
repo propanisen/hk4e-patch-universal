@@ -98,11 +98,16 @@ unsafe extern "win64" fn on_open(reg: *mut Registers, original: usize, _: usize)
     let accept_types = (*reg).get_stack(6) as *const *const u16;
     let flags = (*reg).get_stack(7) as u32;
 
+    // The redirected connection goes to our server: secure only if it speaks HTTPS.
     let redirected = REDIRECTED_CONNECTIONS.lock().unwrap().contains(&connection);
-    if redirected {
+    let flags = if !redirected {
+        flags
+    } else if crate::config::TARGET.secure {
+        flags | WINHTTP_FLAG_SECURE
+    } else {
         println!("WinHttpOpenRequest: WINHTTP_FLAG_SECURE stripped (handle {connection:#x})");
-    }
-    let flags = if redirected { flags & !WINHTTP_FLAG_SECURE } else { flags };
+        flags & !WINHTTP_FLAG_SECURE
+    };
 
     original(connection, verb, object_name, version, referrer, accept_types, flags)
 }

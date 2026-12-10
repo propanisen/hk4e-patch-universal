@@ -27,7 +27,7 @@ Before any module runs, the patch restores the original `NtProtectVirtualMemory`
 
 **Http** — redirects the game's web traffic:
 
-- hooks `WebRequestUtils.MakeInitialUrl` (IL2CPP) and rewrites every URL to the local dispatch/proxy at `http://127.0.0.1:8088`, keeping the request path. `/query_cur_region` is deliberately left untouched (its address is supplied by the dispatch response);
+- hooks `WebRequestUtils.MakeInitialUrl` (IL2CPP) and rewrites every URL to the configured server (default `http://127.0.0.1:8088`), keeping the request path. `/query_cur_region` is deliberately left untouched (its address is supplied by the dispatch response);
 - hooks `Browser::LoadURL` (IL2CPP) with the same rewrite for the in-game WebView.
 
 **WinHttp** — catches what Http can't. The game's main traffic runs over raw sockets, but the native login SDK (`HYPass` / ma-passport) issues its requests through WinHTTP directly:
@@ -57,7 +57,10 @@ The redirect target is no longer hard-coded. Lookup order (first match wins):
 2. file `hk4e-patch-server.txt` next to `GenshinImpact.exe` (first non-empty line not starting with `#`)
 3. default `127.0.0.1:8088`
 
-Accepted formats: `host`, `host:port`, `http://host:port`.
+Accepted formats: `host`, `host:port`, `http://host:port`, `https://host[:port]`. Without a port,
+plain addresses use 8088 and `https://` uses 443. With `https://` the redirected requests stay
+encrypted, so the server needs a certificate the game trusts (for example from Let's Encrypt
+behind a reverse proxy).
 
 ### Optional key override
 
