@@ -1,6 +1,6 @@
 # hk4e-patch-universal
 
-A version-agnostic client patch for Genshin Impact, built for use with private game servers.
+A version-agnostic client patch for the anime game with the emergency food, built for use with private game servers.
 
 The original [hk4e-patch](https://git.xeondev.com/reversedrooms/hk4e-patch) hard-coded memory offsets for one specific game version per release. This fork instead locates all of its patch points at runtime by scanning byte patterns, so a single build keeps working across game updates. The current development target is Genshin Impact 7.1 and later; older versions (this fork descends from a 6.5-era codebase) may work but are untested.
 
