@@ -123,4 +123,5 @@ This project is a continuation of several generations of the same patch:
 
 GPL-3.0 — see [LICENSE](LICENSE). Derived from hk4e-patch, © 2024 reversedrooms.
 
-This project is not affiliated with or endorsed by miHoYo / HoYoverse. Intended for private-server development and research.
+Unofficial fan project, not affiliated with HoYoverse. Never use the login of your official account
+on a private server.
