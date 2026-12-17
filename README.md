@@ -2,7 +2,19 @@
 
 A version-agnostic client patch for the anime game with the emergency food, built for use with private game servers.
 
-The original [hk4e-patch](https://git.xeondev.com/reversedrooms/hk4e-patch) hard-coded memory offsets for one specific game version per release. This fork instead locates all of its patch points at runtime by scanning byte patterns, so a single build keeps working across game updates. The current development target is the anime game 7.1 and later; older versions (this fork descends from a 6.5-era codebase) may work but are untested.
+The original [hk4e-patch](https://git.xeondev.com/reversedrooms/hk4e-patch) hard-coded memory offsets for one specific game version per release. This fork instead locates all of its patch points at runtime by scanning byte patterns, so a build can survive small game updates; bigger ones, such as 7.3.0, still need new patterns. The current target is the anime game 7.3.0; older versions (this fork descends from a 6.5-era codebase) may work but are untested.
+
+## Game versions
+
+| Release | Game version |
+| --- | --- |
+| v0.3.0 and older | 7.2.0 |
+| v0.4.0 and newer | 7.3.0 |
+
+The game moved code around in 7.3.0, so the patterns of v0.3.0 no longer match there. **v0.3.0 is
+for 7.2.0 only**; for 7.3.0 use v0.4.0 or newer. Like the
+[Grasscutter server](https://github.com/propanisen/Grasscutter), the patch follows 7.3.0 for now
+and only every second or third game version after it.
 
 ## How it works
 

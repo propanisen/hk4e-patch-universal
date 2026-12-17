@@ -10,8 +10,7 @@ use crate::util;
 const MHYRSA_PERFORM_CRYPTO_ACTION: &str = "E8 ? ? ? ? 48 83 C4 20 66 41 C7 06 30 82";
 const KEY_SIGN_CHECK: &str = "E8 ? ? ? ? 48 83 C4 30 84 C0 74 ? 41 8B 04 24";
 const KEY_SIGN_CHECK_OFFSET: usize = 0x5;
-const SDK_UTIL_RSA_ENCRYPT: &str = "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC ?? 49 89 D6 48 89 CE 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 49 89 C5";
-
+const SDK_UTIL_RSA_ENCRYPT: &str = "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 78 49 89 D7 48 89 CE 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 89 C7 48 89 C1 E8 ?? ?? ?? ?? 48 85 FF 0F 84 ?? ?? ?? ?? 48 85 F6 0F 84";
 const KEY_SIZE: usize = 268;
 
 pub struct Security;
@@ -79,7 +78,7 @@ unsafe extern "win64" fn after_key_sign_check(reg: *mut Registers, _: usize) {
 
 unsafe extern "win64" fn on_mhy_rsa(reg: *mut Registers, _: usize) {
     println!("key: {:X}", *((*reg).r12 as *const u64));
-    println!("len: {:X}", (*reg).r8 -3);
+    println!("len: {:X}", (*reg).r8 - 3);
 
     if ((*reg).r8 as usize) - 3 == KEY_SIZE {
         println!("[*] key replaced");
